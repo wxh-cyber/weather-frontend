@@ -166,6 +166,7 @@ export const useCityStore = defineStore('city', {
       }
 
       this.setError('')
+      // 快速检查本地列表，避免不必要的网络请求
       if (this.cities.some((item) => equalsCityName(item.cityName, normalizedName))) {
         this.setError('城市已存在，请勿重复添加')
         return false
@@ -173,7 +174,6 @@ export const useCityStore = defineStore('city', {
 
       this.loading = true
       try {
-        const previousCities = [...this.cities]
         const response = await createCity(normalizedName)
         
         if (!Array.isArray(response.data)) {
@@ -181,30 +181,53 @@ export const useCityStore = defineStore('city', {
           return false
         }
 
-        const mergedList = this.mergeCreatedCityList(previousCities, response.data, normalizedName)
-        
-        const newCityFound = mergedList.some((item) => equalsCityName(item.cityName, normalizedName))
+        const newCityFound = response.data.some((item) => equalsCityName(item.cityName, normalizedName))
         if (!newCityFound) {
           this.setError('城市添加失败，请重试')
           return false
         }
         
-        const stateConsistent = previousCities.length === this.cities.length
-          && previousCities.every((prev, idx) => {
-            const current = this.cities[idx]
-            return current && equalsCityName(prev.cityName, current.cityName)
-          })
+        // 保持本地城市顺序，仅追加新增城市：
+        // 1. 保留本地已有城市（按本地顺序）
+        // 2. 追加新增的城市（从后端响应中找出）
+        const mergedList: CityItem[] = []
         
-        if (!stateConsistent) {
-          await this.fetchCities('')
-          return true
+        // 先添加本地已有的城市（按本地顺序，从后端响应中获取最新数据）
+        for (const localCity of this.cities) {
+          const updatedCity = response.data.find((c) => equalsCityName(c.cityName, localCity.cityName))
+          if (updatedCity) {
+            mergedList.push(updatedCity)
+          } else {
+            mergedList.push(localCity)
+          }
+        }
+        
+        // 再添加新增的城市（后端响应中不在本地列表中的城市）
+        for (const backendCity of response.data) {
+          if (!mergedList.some((c) => equalsCityName(c.cityName, backendCity.cityName))) {
+            mergedList.push(backendCity)
+          }
         }
         
         this.setCities(mergedList)
         return true
       } catch (error) {
-        const message = error instanceof Error ? error.message : '新增城市失败'
-        this.setError(message)
+        const errorMessage = error instanceof Error ? error.message : '新增城市失败'
+        
+        // 关键处理：409冲突错误通常表示城市已被其他请求/用户创建
+        // 自动刷新列表获得最新状态，避免用户陷入打地鼠循环
+        if (errorMessage.includes('409') || errorMessage.includes('Conflict') || errorMessage.includes('已存在')) {
+          const conflictMessage = '城市已存在，请勿重复添加'
+          try {
+            await this.fetchCities('')
+          } catch {
+            // ignore refresh failure
+          }
+          // Always restore the 409 prompt — fetchCities may overwrite error on success or failure.
+          this.setError(conflictMessage)
+        } else {
+          this.setError(errorMessage)
+        }
         return false
       } finally {
         this.loading = false
@@ -461,36 +484,6 @@ export const useCityStore = defineStore('city', {
         this.persistCities()
       }
     },
-    mergeCreatedCityList(previousCities: CityItem[], nextCities: CityItem[], createdCityName: string) {
-      if (previousCities.length === 0) {
-        return [...nextCities]
-      }
 
-      const mergedCities: CityItem[] = []
-
-      for (const item of previousCities) {
-        const latestItem = nextCities.find((candidate) => equalsCityName(candidate.cityName, item.cityName))
-        mergedCities.push(latestItem ?? item)
-      }
-
-      const createdCity = nextCities.find((item) => equalsCityName(item.cityName, createdCityName))
-      if (createdCity && !mergedCities.some((item) => equalsCityName(item.cityName, createdCity.cityName))) {
-        mergedCities.push(createdCity)
-      }
-
-      for (const item of nextCities) {
-        if (previousCities.some((prev) => equalsCityName(prev.cityName, item.cityName))) {
-          continue
-        }
-
-        if (mergedCities.some((candidate) => equalsCityName(candidate.cityName, item.cityName))) {
-          continue
-        }
-
-        mergedCities.push(item)
-      }
-
-      return mergedCities
-    },
   },
 })

@@ -46,11 +46,15 @@ npx vitest run --reporter=verbose -t "shows unregistered"
 
 **Route `meta.navVariant`** controls which navigation style the layout renders: `'start'` (landing/auth pages) or `'home'` (main app pages).
 
-**City detail routing (nested):** `/weather/:cityName` maps to `CityDetail.vue` (layout shell) with two child routes:
+**City detail routing (nested):** `/weather/:cityName` maps to `CityDetail.vue` (layout shell) with four child routes:
 - `''` → `CityOverviewView.vue` (named `city-detail`) — weather overview with city tabs
 - `temperature-trend` → `TemperatureTrendView.vue` (named `city-temperature-trend`)
+- `map` → `CityWeatherMapView.vue` (named `city-weather-map`)
+- `daily-weather` → `DailyWeatherView.vue` (named `city-daily-weather`)
 
 `CityDetail.vue` loads city data and passes it to `WeatherPageShell.vue`; the child views read `route.params.cityName` and call `cityStore.ensureCitiesLoaded()` independently. Navigation between cities uses `router.push({ name: 'city-detail', params: { cityName } })`. The `/weather` route redirects to the first city in `localStorage` via `resolveWeatherEntryRoute()`.
+
+**`useWeatherDetailPage` composable** (`src/composables/useWeatherDetailPage.ts`) — shared logic for all weather detail views. Accepts a `navRouteMap` mapping nav keys (`overview`, `temperature-trend`, `weather-map`, `daily-weather`) to route names, and returns `selectedCity`, `activeNavKey`, `handleCitySelect`, `handleNavSelect`, and `submitSearch`. Calls `cityStore.ensureCitiesLoaded({ requireWeatherBundle: true })` on mount.
 
 **City backgrounds & weather overlays:**
 - `src/utils/cityBackgrounds.ts` — eagerly imports all `src/assets/cities/*.{png,jpg,webp}` at build time. File names must follow the pattern `城市名（昼|昏|夜）.ext` to be parsed. `resolveCityBackground(cityName)` returns the correct image URL for the current time of day (day: 07:00–18:00, dusk: 05:00–07:00 & 18:00–20:00, night: otherwise).

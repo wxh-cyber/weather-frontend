@@ -139,8 +139,15 @@ const fetchDailyDetail = async () => {
     syncSelectedDate()
     activePeriod.value = getInitialPeriod()
   } catch (error) {
-    detailItems.value = []
     errorMessage.value = error instanceof Error ? error.message : '单日天气获取失败'
+    if (!detailItems.value.length) {
+      const bundled = props.city.weather?.dailyDetail?.items
+      if (bundled?.length) {
+        detailItems.value = bundled
+        syncSelectedDate()
+        activePeriod.value = getInitialPeriod()
+      }
+    }
   } finally {
     loading.value = false
   }

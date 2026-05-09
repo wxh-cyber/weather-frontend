@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import Home from '@/views/weather/entry/Home.vue'
 import { getCityList } from '@/service/city'
+import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '@/store/auth'
 
 const pushMock = vi.fn()
 
@@ -11,6 +12,8 @@ vi.mock('@/service/city', () => ({
   createCity: vi.fn(),
   updateCity: vi.fn(),
   deleteCity: vi.fn(),
+  deleteUserCity: vi.fn(),
+  deleteUserCities: vi.fn(),
 }))
 
 vi.mock('vue-router', async () => {
@@ -26,6 +29,11 @@ vi.mock('vue-router', async () => {
 
 const mockedGetCityList = vi.mocked(getCityList)
 
+const loginAs = (userId = 'u-1') => {
+  localStorage.setItem(AUTH_TOKEN_KEY, `token-${userId}`)
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ userId, email: `${userId}@weather.com` }))
+}
+
 describe('Home view', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -35,6 +43,7 @@ describe('Home view', () => {
   })
 
   const mountHome = async () => {
+    loginAs()
     const pinia = createPinia()
     setActivePinia(pinia)
     const wrapper = mount(Home, {

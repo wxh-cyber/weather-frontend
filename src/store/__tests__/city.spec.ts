@@ -446,6 +446,52 @@ describe('city store', () => {
     )
   })
 
+  it('createCityByName 409 branch: refresh success sets "城市已存在" error', async () => {
+    loginAs()
+    mockedCreateCity.mockRejectedValue(new Error('409 Conflict'))
+    mockedGetCityList.mockResolvedValue({
+      code: 0,
+      message: '获取成功',
+      data: [{ cityName: '武汉市', weatherText: '晴', temperature: '26°C' }],
+    })
+    const store = useCityStore()
+
+    const result = await store.createCityByName('武汉市')
+
+    expect(result).toBe(false)
+    expect(store.loading).toBe(false)
+    expect(store.error).toBe('城市已存在，请勿重复添加')
+    expect(store.cities.map((c) => c.cityName)).toContain('武汉市')
+  })
+
+  it('createCityByName 409 branch: refresh failure preserves 409 original error', async () => {
+    loginAs()
+    mockedCreateCity.mockRejectedValue(new Error('409 Conflict'))
+    mockedGetCityList.mockRejectedValue(new Error('网络异常'))
+    const store = useCityStore()
+    store.setCities([{ cityName: '上海市', weatherText: '多云', temperature: '22°C' }])
+
+    const result = await store.createCityByName('武汉市')
+
+    expect(result).toBe(false)
+    expect(store.loading).toBe(false)
+    expect(store.error).toBe('城市已存在，请勿重复添加')
+    expect(store.cities.map((c) => c.cityName)).toContain('上海市')
+  })
+
+  it('ensureCitiesLoaded failure keeps existing cities and releases loading', async () => {
+    loginAs()
+    mockedGetCityList.mockRejectedValue(new Error('服务器错误'))
+    const store = useCityStore()
+    store.setCities([{ cityName: '深圳市', weatherText: '晴', temperature: '28°C' }])
+
+    await store.ensureCitiesLoaded({ requireWeatherBundle: true })
+
+    expect(store.loading).toBe(false)
+    expect(store.error).toBe('服务器错误')
+    expect(store.cities.map((c) => c.cityName)).toContain('深圳市')
+  })
+
   it('renameCity should fallback fetch when source not found in pinia', async () => {
     loginAs()
     mockedGetCityList.mockResolvedValue(sampleResponse)
