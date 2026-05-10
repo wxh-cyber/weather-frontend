@@ -152,11 +152,9 @@ export const getHourlyWeather = (cityId: string) => {
   })
 }
 
-export const getDailyWeather = (cityId: string) => {
+export const getDailyWeather = (cityId: string, days?: number) => {
   return http.get<never, WeatherDailyResponse>('/weather/daily', {
-    params: {
-      cityId,
-    },
+    params: { cityId, ...(days !== undefined ? { days } : {}) },
   })
 }
 

@@ -119,6 +119,7 @@ describe('ForecastRangePanel', () => {
     expect(bucketButtons.length).toBeGreaterThan(3)
     expect(bucketButtons[0]!.text()).toContain('5月上旬')
     expect(bucketButtons.some((button) => button.text().includes('6月'))).toBe(true)
+    expect(bucketButtons.some((button) => button.text().includes('7月'))).toBe(true)
 
     const initialRows = wrapper.findAll('.forecast-row')
     expect(initialRows.length).toBeGreaterThan(0)
@@ -132,6 +133,107 @@ describe('ForecastRangePanel', () => {
     expect(nextRows[0]!.find('.forecast-day').text()).not.toBe(initialFirstDay)
     expect(echartsInitMock).toHaveBeenCalledTimes(1)
     expect(echartsInstanceMock.setOption).toHaveBeenCalled()
+  })
+
+  it('shows all days in a complete mid-month bucket without truncation', async () => {
+    // Use data starting from May 1 so we get a full 11–20 mid-month bucket
+    const fullMonthItems = Array.from({ length: 90 }, (_, index) => {
+      const date = new Date('2026-05-01T00:00:00+08:00')
+      date.setDate(date.getDate() + index)
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return {
+        date: `${date.getFullYear()}-${month}-${day}`,
+        weatherText: '晴',
+        temperatureMax: `${30 + index}°C`,
+        temperatureMin: `${20 + index}°C`,
+      }
+    })
+
+    const wrapper = mount(ForecastRangePanel, {
+      props: { cityName: '武汉市', temperature: '26°C', dailyItems: fullMonthItems },
+    })
+    await flushPromises()
+    await wrapper.get('[data-testid="forecast-range-select"]').setValue('90d')
+    await flushPromises()
+
+    // Find the 5月中旬 bucket (days 11–20, 10 days)
+    const bucketButtons = wrapper.findAll('.bucket-chip')
+    const midBucket = bucketButtons.find((b) => b.text() === '5月中旬')
+    expect(midBucket).toBeDefined()
+    await midBucket!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('.forecast-row')).toHaveLength(10)
+  })
+
+  it('shows all days in a complete lower-month bucket without truncation', async () => {
+    const fullMonthItems = Array.from({ length: 90 }, (_, index) => {
+      const date = new Date('2026-05-01T00:00:00+08:00')
+      date.setDate(date.getDate() + index)
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return {
+        date: `${date.getFullYear()}-${month}-${day}`,
+        weatherText: '晴',
+        temperatureMax: `${30 + index}°C`,
+        temperatureMin: `${20 + index}°C`,
+      }
+    })
+
+    const wrapper = mount(ForecastRangePanel, {
+      props: { cityName: '武汉市', temperature: '26°C', dailyItems: fullMonthItems },
+    })
+    await flushPromises()
+    await wrapper.get('[data-testid="forecast-range-select"]').setValue('90d')
+    await flushPromises()
+
+    // Find the 5月下旬 bucket (days 21–31, 11 days)
+    const bucketButtons = wrapper.findAll('.bucket-chip')
+    const lowerBucket = bucketButtons.find((b) => b.text() === '5月下旬')
+    expect(lowerBucket).toBeDefined()
+    await lowerBucket!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('.forecast-row')).toHaveLength(11)
+  })
+
+  it('switching buckets shows only days from the selected bucket with no cross-bucket mixing', async () => {
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="forecast-range-select"]').setValue('90d')
+    await flushPromises()
+
+    const bucketButtons = wrapper.findAll('.bucket-chip')
+    await bucketButtons[0]!.trigger('click')
+    await flushPromises()
+    const firstBucketDates = wrapper.findAll('.forecast-row').map((r) => r.find('.forecast-day').text())
+
+    await bucketButtons[1]!.trigger('click')
+    await flushPromises()
+    const secondBucketDates = wrapper.findAll('.forecast-row').map((r) => r.find('.forecast-day').text())
+
+    const overlap = firstBucketDates.filter((d) => secondBucketDates.includes(d))
+    expect(overlap).toHaveLength(0)
+  })
+
+  it('emits the correct date when clicking a row in 90d mode', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-05-04T08:00:00+08:00'))
+
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="forecast-range-select"]').setValue('90d')
+    await flushPromises()
+
+    const bucketButtons = wrapper.findAll('.bucket-chip')
+    await bucketButtons[0]!.trigger('click')
+    await flushPromises()
+
+    const firstRow = wrapper.find('.forecast-row')
+    await firstRow.trigger('click')
+
+    const emitted = wrapper.emitted('date-select')
+    expect(emitted).toBeDefined()
+    expect(emitted![0]![0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('can still render icon only forecast rows for compact callers', async () => {

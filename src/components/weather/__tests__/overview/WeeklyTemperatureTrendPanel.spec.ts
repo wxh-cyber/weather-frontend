@@ -140,7 +140,8 @@ describe('WeeklyTemperatureTrendPanel', () => {
     await select.setValue('90d')
     await flushPromises()
     option = getLatestOption()
-    expect(option.xAxis.data.length).toBeGreaterThan(1)
+    expect(option.xAxis.data.length).toBeGreaterThanOrEqual(7)
+    expect(option.xAxis.data.length).toBeLessThanOrEqual(10)
     expect(option.series).toHaveLength(3)
     expect(option.series.map((item) => item.data.length)).toEqual([
       option.xAxis.data.length,
@@ -160,6 +161,46 @@ describe('WeeklyTemperatureTrendPanel', () => {
     expect(wrapper.findAll('.forecast-row')).toHaveLength(7)
     expect(wrapper.find('[data-testid="forecast-range-90d"]').exists()).toBe(false)
     expectLatestWeeklyChartRebuilt()
+  })
+
+  it('shows cross-month bucket labels in 90d mode', async () => {
+    const wrapper = await mountPanel()
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+
+    await select.setValue('90d')
+    await flushPromises()
+
+    const option = getLatestOption()
+    const labels = option.xAxis.data
+    expect(labels.some((l: string) => l.includes('5月'))).toBe(true)
+    expect(labels.some((l: string) => l.includes('6月'))).toBe(true)
+    expect(labels.some((l: string) => l.includes('7月'))).toBe(true)
+    labels.forEach((l: string) => {
+      expect(l).toMatch(/\d+月(上旬|中旬|下旬)/)
+    })
+  })
+
+  it('emits range-mode-change when the range selector changes', async () => {
+    const wrapper = await mountPanel()
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+
+    await select.setValue('90d')
+    await flushPromises()
+    // range-mode-change is emitted by WeeklyTemperatureTrendPanel after ForecastRangePanel
+    // fires range-change internally; the initial '7d' emit happens on mount (index 0)
+    const emitted = wrapper.emitted('range-mode-change')
+    expect(emitted).toBeDefined()
+    const modes = emitted!.map((call) => call[0])
+    expect(modes).toContain('90d')
+
+    await select.setValue('15d')
+    await flushPromises()
+    expect(wrapper.emitted('range-mode-change')!.map((c) => c[0])).toContain('15d')
+
+    await select.setValue('7d')
+    await flushPromises()
+    const allModes = wrapper.emitted('range-mode-change')!.map((c) => c[0])
+    expect(allModes.filter((m) => m === '7d').length).toBeGreaterThanOrEqual(1)
   })
 
   it('forwards forecast date selection to the parent view', async () => {

@@ -28,6 +28,7 @@ const props = withDefaults(
     cityName?: string
     temperature?: string
     dailyItems?: WeatherDailyItem[]
+    dailyItems90d?: WeatherDailyItem[]
   }>(),
   {
     cityName: '默认城市',
@@ -37,6 +38,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'date-select': [date: string]
+  'range-mode-change': [mode: ForecastRangeMode]
 }>()
 
 const chartMode = ref<ChartMode>('both')
@@ -179,6 +181,7 @@ const trendTitle = computed(() => {
 
 const handleRangeChange = (nextRangeMode: ForecastRangeMode) => {
   forecastRangeMode.value = nextRangeMode
+  emit('range-mode-change', nextRangeMode)
 }
 
 const handleBucketChange = (bucketId: string) => {
@@ -426,7 +429,7 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
         <p class="trend-note">将未来温度趋势中的高温、低温与平均气温整合到同一图层中，便于横向观察整体气温波动。</p>
       </div>
 
-      <div class="trend-actions">
+      <div v-if="forecastRangeMode !== '90d'" class="trend-actions">
         <div class="mode-switch" role="tablist" aria-label="图表模式">
           <button
             type="button"
@@ -456,7 +459,7 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
       </div>
     </header>
 
-    <section class="chart-card">
+    <section v-if="forecastRangeMode !== '90d'" class="chart-card">
       <div class="trend-legend" data-testid="weekly-temperature-trend-legend">
         <span class="trend-legend__title">图表案例</span>
         <div class="trend-legend__items">
@@ -478,7 +481,7 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
     <ForecastRangePanel
       :city-name="props.cityName"
       :temperature="props.temperature"
-      :daily-items="props.dailyItems"
+      :daily-items="forecastRangeMode === '90d' ? (props.dailyItems90d ?? props.dailyItems) : props.dailyItems"
       @range-change="handleRangeChange"
       @bucket-change="handleBucketChange"
       @date-select="handleDateSelect"

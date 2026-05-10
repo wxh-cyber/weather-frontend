@@ -337,4 +337,104 @@ describe('TemperatureTrendView', () => {
     expect(wrapper.findAll('.forecast-icon img')).toHaveLength(2)
     expect(getLatestOption().xAxis.data).toHaveLength(2)
   })
+
+  it('fetches 90 days of data when switching to 90d mode', async () => {
+    getDailyWeatherMock.mockImplementation((_cityId: string, days?: number) => {
+      const count = days ?? 7
+      return Promise.resolve({
+        data: {
+          items: Array.from({ length: count }, (_, index) => {
+            const date = new Date('2026-05-04T00:00:00+08:00')
+            date.setDate(date.getDate() + index)
+            const month = String(date.getMonth() + 1).padStart(2, '0')
+            const day = String(date.getDate()).padStart(2, '0')
+            return {
+              date: `${date.getFullYear()}-${month}-${day}`,
+              weatherText: '晴',
+              temperatureMax: `${30 + index}°C`,
+              temperatureMin: `${20 + index}°C`,
+            }
+          }),
+        },
+      })
+    })
+
+    const { wrapper } = await mountTrendView()
+    const callCountAfterMount = getDailyWeatherMock.mock.calls.length
+
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+    await select.setValue('90d')
+    await flushPromises()
+
+    const calls90d = getDailyWeatherMock.mock.calls.slice(callCountAfterMount)
+    expect(calls90d.some((call) => call[1] === 90)).toBe(true)
+    expect(wrapper.find('[data-testid="forecast-range-90d"]').exists()).toBe(true)
+  })
+
+  it('does not re-fetch when switching back from 90d to 7d', async () => {
+    const { wrapper } = await mountTrendView()
+    const callCountAfterMount = getDailyWeatherMock.mock.calls.length
+
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+    await select.setValue('90d')
+    await flushPromises()
+    const callCountAfter90d = getDailyWeatherMock.mock.calls.length
+
+    await select.setValue('7d')
+    await flushPromises()
+
+    expect(getDailyWeatherMock.mock.calls.length).toBe(callCountAfter90d)
+    expect(getLatestOption().xAxis.data).toHaveLength(7)
+    void callCountAfterMount
+  })
+
+  it('does not re-fetch 90d data when switching between 90d buckets', async () => {
+    const { wrapper } = await mountTrendView()
+
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+    await select.setValue('90d')
+    await flushPromises()
+    const callCountAfter90d = getDailyWeatherMock.mock.calls.length
+
+    const bucketButtons = wrapper.findAll('.bucket-chip')
+    if (bucketButtons.length > 1) {
+      await bucketButtons[1]!.trigger('click')
+      await flushPromises()
+    }
+
+    expect(getDailyWeatherMock.mock.calls.length).toBe(callCountAfter90d)
+  })
+
+  it('7d and 90d data do not mix — switching back to 7d shows 7 items', async () => {
+    getDailyWeatherMock.mockImplementation((_cityId: string, days?: number) => {
+      const count = days ?? 7
+      return Promise.resolve({
+        data: {
+          items: Array.from({ length: count }, (_, index) => {
+            const date = new Date('2026-05-04T00:00:00+08:00')
+            date.setDate(date.getDate() + index)
+            const month = String(date.getMonth() + 1).padStart(2, '0')
+            const day = String(date.getDate()).padStart(2, '0')
+            return {
+              date: `${date.getFullYear()}-${month}-${day}`,
+              weatherText: '晴',
+              temperatureMax: `${30 + index}°C`,
+              temperatureMin: `${20 + index}°C`,
+            }
+          }),
+        },
+      })
+    })
+
+    const { wrapper } = await mountTrendView()
+    const select = wrapper.get('[data-testid="forecast-range-select"]')
+
+    await select.setValue('90d')
+    await flushPromises()
+
+    await select.setValue('7d')
+    await flushPromises()
+
+    expect(getLatestOption().xAxis.data).toHaveLength(7)
+  })
 })
