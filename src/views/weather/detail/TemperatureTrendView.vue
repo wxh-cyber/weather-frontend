@@ -11,8 +11,6 @@ import { weatherSearchSubmitKey, type WeatherSearchSubmitHandler } from '@/layou
 const weatherSearchSubmit = inject<WeatherSearchSubmitHandler | undefined>(weatherSearchSubmitKey, undefined)
 const router = useRouter()
 const dailyItems = ref<WeatherDailyItem[]>([])
-const dailyItems90d = ref<WeatherDailyItem[]>([])
-const forecastRangeMode = ref<'7d' | '15d' | '90d'>('7d')
 
 const {
   cityStore,
@@ -45,24 +43,6 @@ const handleTrendDateSelect = (date: string) => {
   })
 }
 
-const handleRangeModeChange = async (mode: '7d' | '15d' | '90d') => {
-  forecastRangeMode.value = mode
-
-  if (mode !== '90d' || !selectedCity.value?.cityId) {
-    return
-  }
-
-  if (dailyItems90d.value.length > 0) {
-    return
-  }
-
-  try {
-    const response = await getDailyWeather(selectedCity.value.cityId, 90)
-    dailyItems90d.value = response.data.items
-  } catch {
-    dailyItems90d.value = selectedCity.value?.weather?.daily.items ?? []
-  }
-}
 
 const applyBundledDailyItems = () => {
   dailyItems.value = selectedCity.value?.weather?.daily.items ?? []
@@ -75,8 +55,6 @@ watch(
   }),
   async ({ cityId }) => {
     applyBundledDailyItems()
-    dailyItems90d.value = []
-
     if (!cityId) {
       return
     }
@@ -88,14 +66,6 @@ watch(
       applyBundledDailyItems()
     }
 
-    if (forecastRangeMode.value === '90d') {
-      try {
-        const response = await getDailyWeather(cityId, 90)
-        dailyItems90d.value = response.data.items
-      } catch {
-        dailyItems90d.value = selectedCity.value?.weather?.daily.items ?? []
-      }
-    }
   },
   { immediate: true },
 )
@@ -121,10 +91,8 @@ watch(
     <WeeklyTemperatureTrendPanel
       :city-name="selectedCity.cityName"
       :temperature="selectedCity.temperature"
-      :daily-items="forecastRangeMode === '90d' ? dailyItems90d : dailyItems"
-      :daily-items-90d="dailyItems90d"
+      :daily-items="dailyItems"
       @date-select="handleTrendDateSelect"
-      @range-mode-change="handleRangeModeChange"
     />
   </section>
 </template>

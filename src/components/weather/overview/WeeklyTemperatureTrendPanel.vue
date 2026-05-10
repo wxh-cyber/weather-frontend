@@ -6,7 +6,7 @@ import type { WeatherDailyItem } from '@/service/weather'
 
 type ChartMode = 'both' | 'line' | 'bar'
 type SeriesKey = 'average' | 'high' | 'low'
-type ForecastRangeMode = '7d' | '15d' | '90d'
+type ForecastRangeMode = '7d' | '15d'
 
 type DailyTrendItem = {
   id: string
@@ -28,7 +28,6 @@ const props = withDefaults(
     cityName?: string
     temperature?: string
     dailyItems?: WeatherDailyItem[]
-    dailyItems90d?: WeatherDailyItem[]
   }>(),
   {
     cityName: '默认城市',
@@ -43,7 +42,6 @@ const emit = defineEmits<{
 
 const chartMode = ref<ChartMode>('both')
 const forecastRangeMode = ref<ForecastRangeMode>('7d')
-const activeBucketId = ref('')
 const chartRef = ref<HTMLDivElement | null>(null)
 
 let chartInstance: echarts.ECharts | null = null
@@ -77,7 +75,7 @@ const legendItems: ReadonlyArray<LegendItem> = [
 ]
 
 const allTrendDays = computed<DailyTrendItem[]>(() => {
-  return (props.dailyItems ?? []).slice(0, 90).map((item) => {
+  return (props.dailyItems ?? []).slice(0, 15).map((item) => {
     const date = new Date(`${item.date}T00:00:00`)
     const high = parseTemperature(item.temperatureMax)
     const low = parseTemperature(item.temperatureMin)
@@ -93,60 +91,11 @@ const allTrendDays = computed<DailyTrendItem[]>(() => {
   })
 })
 
-const tenDayBuckets = computed<DailyTrendItem[]>(() => {
-  const buckets = new Map<string, DailyTrendItem & { dayCount: number }>()
-
-  for (const item of allTrendDays.value) {
-    const source = (props.dailyItems ?? []).find((dailyItem) => dailyItem.date === item.id)
-    if (!source) {
-      continue
-    }
-
-    const date = new Date(`${source.date}T00:00:00`)
-    const segment = date.getDate() <= 10 ? '上旬' : date.getDate() <= 20 ? '中旬' : '下旬'
-    const bucketId = `${date.getFullYear()}-${date.getMonth() + 1}-${segment}`
-    const label = `${date.getMonth() + 1}月${segment}`
-    const existing = buckets.get(bucketId)
-
-    if (!existing) {
-      buckets.set(bucketId, {
-        id: bucketId,
-        label,
-        high: item.high,
-        low: item.low,
-        average: item.average,
-        dayCount: 1,
-      })
-      continue
-    }
-
-    existing.high = Math.max(existing.high, item.high)
-    existing.low = Math.min(existing.low, item.low)
-    existing.average = Number((((existing.average * existing.dayCount) + item.average) / (existing.dayCount + 1)).toFixed(1))
-    existing.dayCount += 1
-  }
-
-  return Array.from(buckets.values()).map(({ dayCount: _dayCount, ...bucket }) => bucket)
-})
-
-const syncActiveBucket = () => {
-  if (forecastRangeMode.value !== '90d') {
-    return
-  }
-
-  if (!tenDayBuckets.value.some((item) => item.id === activeBucketId.value)) {
-    activeBucketId.value = tenDayBuckets.value[0]?.id ?? ''
-  }
-}
-
 const visibleTrendDays = computed(() => {
   if (forecastRangeMode.value === '15d') {
     return allTrendDays.value.slice(0, 15)
   }
 
-  if (forecastRangeMode.value === '90d') {
-    return tenDayBuckets.value
-  }
 
   return allTrendDays.value.slice(0, 7)
 })
@@ -171,21 +120,13 @@ const trendTitle = computed(() => {
   if (forecastRangeMode.value === '15d') {
     return `${props.cityName} 15日温度趋势`
   }
-
-  if (forecastRangeMode.value === '90d') {
-    return `${props.cityName} 分旬温度趋势`
-  }
-
   return `${props.cityName} 7日温度趋势`
 })
+
 
 const handleRangeChange = (nextRangeMode: ForecastRangeMode) => {
   forecastRangeMode.value = nextRangeMode
   emit('range-mode-change', nextRangeMode)
-}
-
-const handleBucketChange = (bucketId: string) => {
-  activeBucketId.value = bucketId
 }
 
 const handleDateSelect = (date: string) => {
@@ -200,28 +141,14 @@ const syncChart = () => {
   const showAverage = activeSeries.value.includes('average')
   const showHigh = activeSeries.value.includes('high')
   const showLow = activeSeries.value.includes('low')
-  const activeIndex = forecastRangeMode.value === '90d'
-    ? visibleTrendDays.value.findIndex((item) => item.id === activeBucketId.value)
-    : -1
+
   const series = [
     showAverage
       ? {
           name: '平均气温',
           type: 'bar',
           barMaxWidth: 30,
-          data: visibleTrendDays.value.map((item, index) =>
-            forecastRangeMode.value === '90d'
-              ? {
-                  value: item.average,
-                  itemStyle: index === activeIndex
-                    ? {
-                        shadowBlur: 24,
-                        shadowColor: 'rgba(117, 241, 255, 0.48)',
-                      }
-                    : undefined,
-                }
-              : item.average,
-          ),
+          data: visibleTrendDays.value.map((item) => item.average),
           itemStyle: {
             borderRadius: [10, 10, 4, 4],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -241,22 +168,7 @@ const syncChart = () => {
           smooth: true,
           symbol: 'circle',
           symbolSize: 10,
-          data: visibleTrendDays.value.map((item, index) =>
-            forecastRangeMode.value === '90d'
-              ? {
-                  value: item.high,
-                  itemStyle: index === activeIndex
-                    ? {
-                        color: '#ffe2bf',
-                        borderColor: '#ffb76a',
-                        borderWidth: 3,
-                        shadowBlur: 18,
-                        shadowColor: 'rgba(255, 183, 106, 0.48)',
-                      }
-                    : undefined,
-                }
-              : item.high,
-          ),
+          data: visibleTrendDays.value.map((item) => item.high),
           lineStyle: {
             width: 3,
             color: '#ffb76a',
@@ -279,22 +191,7 @@ const syncChart = () => {
           smooth: true,
           symbol: 'circle',
           symbolSize: 10,
-          data: visibleTrendDays.value.map((item, index) =>
-            forecastRangeMode.value === '90d'
-              ? {
-                  value: item.low,
-                  itemStyle: index === activeIndex
-                    ? {
-                        color: '#f2fdff',
-                        borderColor: '#43c9ff',
-                        borderWidth: 3,
-                        shadowBlur: 18,
-                        shadowColor: 'rgba(117, 241, 255, 0.48)',
-                      }
-                    : undefined,
-                }
-              : item.low,
-          ),
+          data: visibleTrendDays.value.map((item) => item.low),
           lineStyle: {
             width: 3,
             color: '#9de9ff',
@@ -414,8 +311,8 @@ onBeforeUnmount(() => {
   chartInstance = null
 })
 
-watch([() => props.cityName, () => props.temperature, () => props.dailyItems, visibleTrendDays, chartMode, forecastRangeMode, activeBucketId], () => {
-  syncActiveBucket()
+
+watch([() => props.cityName, () => props.temperature, () => props.dailyItems, visibleTrendDays, chartMode, forecastRangeMode], () => {
   syncChart()
 })
 </script>
@@ -429,7 +326,7 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
         <p class="trend-note">将未来温度趋势中的高温、低温与平均气温整合到同一图层中，便于横向观察整体气温波动。</p>
       </div>
 
-      <div v-if="forecastRangeMode !== '90d'" class="trend-actions">
+      <div class="trend-actions">
         <div class="mode-switch" role="tablist" aria-label="图表模式">
           <button
             type="button"
@@ -459,7 +356,7 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
       </div>
     </header>
 
-    <section v-if="forecastRangeMode !== '90d'" class="chart-card">
+    <section class="chart-card">
       <div class="trend-legend" data-testid="weekly-temperature-trend-legend">
         <span class="trend-legend__title">图表案例</span>
         <div class="trend-legend__items">
@@ -481,9 +378,8 @@ watch([() => props.cityName, () => props.temperature, () => props.dailyItems, vi
     <ForecastRangePanel
       :city-name="props.cityName"
       :temperature="props.temperature"
-      :daily-items="forecastRangeMode === '90d' ? (props.dailyItems90d ?? props.dailyItems) : props.dailyItems"
+      :daily-items="props.dailyItems"
       @range-change="handleRangeChange"
-      @bucket-change="handleBucketChange"
       @date-select="handleDateSelect"
     />
   </section>

@@ -59,17 +59,7 @@ describe('weather service', () => {
     })
   })
 
-  it('getDailyWeather passes cityId and days when days is provided', async () => {
-    mockedHttp.get.mockResolvedValue({ code: 0, message: 'ok', data: {} })
-
-    await getDailyWeather('city-001', 90)
-
-    expect(mockedHttp.get).toHaveBeenCalledWith('/weather/daily', {
-      params: { cityId: 'city-001', days: 90 },
-    })
-  })
-
-  it('getDailyWeatherDetail passes cityId as param', async () => {
+it('getDailyWeatherDetail passes cityId as param', async () => {
     mockedHttp.get.mockResolvedValue({ code: 0, message: 'ok', data: {} })
 
     await getDailyWeatherDetail('city-001')

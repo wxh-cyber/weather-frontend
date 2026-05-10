@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import * as echarts from 'echarts'
+import { computed, ref } from 'vue'
 import type { WeatherDailyItem } from '@/service/weather'
 import { getWeatherIcon, type WeatherIconKey } from '@/utils/weather/weatherIconMap'
 
-type RangeOption = '7d' | '15d' | '90d'
+type RangeOption = '7d' | '15d'
 
 type DailyForecastItem = {
   id: string
@@ -16,14 +15,6 @@ type DailyForecastItem = {
   iconKey: WeatherIconKey
   high: number
   low: number
-}
-
-type TenDayBucket = {
-  id: string
-  label: string
-  high: number
-  low: number
-  days: DailyForecastItem[]
 }
 
 const props = withDefaults(
@@ -43,22 +34,15 @@ const props = withDefaults(
 const emit = defineEmits<{
   'range-change': [rangeMode: RangeOption]
   'date-select': [date: string]
-  'bucket-change': [bucketId: string]
 }>()
 
 const rangeMode = ref<RangeOption>('7d')
-const activeBucketId = ref('')
-const chartRef = ref<HTMLDivElement | null>(null)
-
-let chartInstance: echarts.ECharts | null = null
-
 const rangeOptions: ReadonlyArray<{
   value: RangeOption
   label: string
 }> = [
   { value: '7d', label: '7日' },
   { value: '15d', label: '15日' },
-  { value: '90d', label: '90日' },
 ]
 
 const weekdayLabels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -88,7 +72,7 @@ const allForecastDays = computed<DailyForecastItem[]>(() => {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  return (props.dailyItems ?? []).slice(0, 90).map((item, index) => {
+  return (props.dailyItems ?? []).slice(0, 15).map((item, index) => {
     const date = new Date(`${item.date}T00:00:00`)
 
     return {
@@ -106,228 +90,15 @@ const allForecastDays = computed<DailyForecastItem[]>(() => {
 })
 
 const visibleForecastDays = computed(() => {
-  if (rangeMode.value === '7d') {
-    return allForecastDays.value.slice(0, 7)
-  }
-
   if (rangeMode.value === '15d') {
     return allForecastDays.value.slice(0, 15)
   }
-
-  const activeBucket = tenDayBuckets.value.find((bucket) => bucket.id === activeBucketId.value)
-  return activeBucket?.days ?? []
+  return allForecastDays.value.slice(0, 7)
 })
 
-const tenDayBuckets = computed<TenDayBucket[]>(() => {
-  const buckets = new Map<string, TenDayBucket>()
-
-  for (const item of allForecastDays.value) {
-    const dayOfMonth = item.date.getDate()
-    const segment = dayOfMonth <= 10 ? '上旬' : dayOfMonth <= 20 ? '中旬' : '下旬'
-    const key = `${item.date.getFullYear()}-${item.date.getMonth() + 1}-${segment}`
-    const label = `${item.date.getMonth() + 1}月${segment}`
-    const bucket = buckets.get(key)
-
-    if (!bucket) {
-      buckets.set(key, {
-        id: key,
-        label,
-        high: item.high,
-        low: item.low,
-        days: [item],
-      })
-      continue
-    }
-
-    bucket.days.push(item)
-    bucket.high = Math.max(bucket.high, item.high)
-    bucket.low = Math.min(bucket.low, item.low)
-  }
-
-  return Array.from(buckets.values()).map((bucket) => ({
-    ...bucket,
-    high: Number(bucket.high.toFixed(1)),
-    low: Number(bucket.low.toFixed(1)),
-  }))
-})
-
-const activeBucketIndex = computed(() => {
-  const index = tenDayBuckets.value.findIndex((bucket) => bucket.id === activeBucketId.value)
-  return index < 0 ? 0 : index
-})
-
-const syncActiveBucket = () => {
-  if (rangeMode.value !== '90d') {
-    return
-  }
-
-  const hasActiveBucket = tenDayBuckets.value.some((bucket) => bucket.id === activeBucketId.value)
-  if (!hasActiveBucket) {
-    activeBucketId.value = tenDayBuckets.value[0]?.id ?? ''
-    if (activeBucketId.value) {
-      emit('bucket-change', activeBucketId.value)
-    }
-  }
-}
-
-const syncChart = () => {
-  if (!chartInstance || rangeMode.value !== '90d') {
-    return
-  }
-
-  const activeIndex = activeBucketIndex.value
-
-  chartInstance.setOption({
-    backgroundColor: 'transparent',
-    animationDuration: 700,
-    animationEasing: 'cubicOut',
-    grid: {
-      left: 40,
-      right: 22,
-      top: 32,
-      bottom: 34,
-      containLabel: true,
-    },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(4, 16, 38, 0.94)',
-      borderColor: 'rgba(117, 241, 255, 0.34)',
-      borderWidth: 1,
-      textStyle: {
-        color: '#ecfbff',
-      },
-      formatter: (params: Array<{ axisValue: string; seriesName: string; data: number }>) => {
-        const title = params[0]?.axisValue ?? ''
-        const rows = params.map((item) => `${item.seriesName}：${item.data}°C`).join('<br/>')
-        return `${title}<br/>${rows}`
-      },
-    },
-    xAxis: {
-      type: 'category',
-      data: tenDayBuckets.value.map((bucket) => bucket.label),
-      boundaryGap: false,
-      axisLine: {
-        lineStyle: {
-          color: 'rgba(117, 241, 255, 0.22)',
-        },
-      },
-      axisLabel: {
-        color: 'rgba(198, 235, 247, 0.76)',
-      },
-      axisTick: {
-        show: false,
-      },
-    },
-    yAxis: {
-      type: 'value',
-      name: '°C',
-      nameTextStyle: {
-        color: 'rgba(147, 227, 255, 0.7)',
-      },
-      splitLine: {
-        lineStyle: {
-          color: 'rgba(117, 241, 255, 0.08)',
-          type: 'dashed',
-        },
-      },
-      axisLine: {
-        show: false,
-      },
-      axisTick: {
-        show: false,
-      },
-      axisLabel: {
-        color: 'rgba(198, 235, 247, 0.7)',
-      },
-    },
-    series: [
-      {
-        name: '最高气温',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 10,
-        data: tenDayBuckets.value.map((bucket, index) => ({
-          value: bucket.high,
-          itemStyle: index === activeIndex
-            ? {
-                color: '#ffe2bf',
-                borderColor: '#ffb76a',
-                borderWidth: 3,
-                shadowBlur: 18,
-                shadowColor: 'rgba(255, 183, 106, 0.48)',
-              }
-            : undefined,
-        })),
-        lineStyle: {
-          width: 3,
-          color: '#ffb76a',
-          shadowBlur: 16,
-          shadowColor: 'rgba(255, 183, 106, 0.32)',
-        },
-        itemStyle: {
-          color: '#ffd1a3',
-          borderColor: '#ff9f43',
-          borderWidth: 2,
-        },
-      },
-      {
-        name: '最低气温',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 10,
-        data: tenDayBuckets.value.map((bucket, index) => ({
-          value: bucket.low,
-          itemStyle: index === activeIndex
-            ? {
-                color: '#f2fdff',
-                borderColor: '#43c9ff',
-                borderWidth: 3,
-                shadowBlur: 18,
-                shadowColor: 'rgba(117, 241, 255, 0.48)',
-              }
-            : undefined,
-        })),
-        lineStyle: {
-          width: 3,
-          color: '#9de9ff',
-          shadowBlur: 16,
-          shadowColor: 'rgba(117, 241, 255, 0.32)',
-        },
-        itemStyle: {
-          color: '#eefcff',
-          borderColor: '#43c9ff',
-          borderWidth: 2,
-        },
-      },
-    ],
-  })
-}
-
-const mountChart = async () => {
-  await nextTick()
-  if (!chartRef.value || rangeMode.value !== '90d') {
-    return
-  }
-
-  chartInstance?.dispose()
-  chartInstance = echarts.init(chartRef.value)
-  syncChart()
-}
-
-const disposeChart = () => {
-  chartInstance?.dispose()
-  chartInstance = null
-}
-
-const resizeChart = () => {
-  chartInstance?.resize()
-}
-
-const handleBucketSelect = (bucketId: string) => {
-  activeBucketId.value = bucketId
-  emit('bucket-change', bucketId)
+const handleRangeChange = (next: RangeOption) => {
+  rangeMode.value = next
+  emit('range-change', next)
 }
 
 const formatRouteDate = (date: Date) => {
@@ -340,43 +111,6 @@ const formatRouteDate = (date: Date) => {
 const handleDateSelect = (item: DailyForecastItem) => {
   emit('date-select', formatRouteDate(item.date))
 }
-
-watch(
-  rangeMode,
-  async (nextMode) => {
-    emit('range-change', nextMode)
-
-    if (nextMode === '90d') {
-      syncActiveBucket()
-      await mountChart()
-      return
-    }
-
-    disposeChart()
-  },
-  { immediate: true },
-)
-
-watch([tenDayBuckets, activeBucketId], () => {
-  syncActiveBucket()
-  syncChart()
-})
-
-watch([() => props.cityName, () => props.temperature, () => props.dailyItems], async () => {
-  if (rangeMode.value === '90d') {
-    syncActiveBucket()
-    await mountChart()
-  }
-})
-
-onMounted(async () => {
-  window.addEventListener('resize', resizeChart)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', resizeChart)
-  disposeChart()
-})
 </script>
 
 <template>
@@ -391,7 +125,8 @@ onBeforeUnmount(() => {
       <label class="range-select-shell">
         <span class="range-label">时间范围</span>
         <select
-          v-model="rangeMode"
+          :value="rangeMode"
+          @change="handleRangeChange(($event.target as HTMLSelectElement).value as RangeOption)"
           class="range-select"
           aria-label="天气时间范围"
           data-testid="forecast-range-select"
@@ -408,37 +143,9 @@ onBeforeUnmount(() => {
     </header>
 
     <section
-      v-if="rangeMode === '90d'"
-      class="seasonal-shell"
-      data-testid="forecast-range-90d"
-    >
-      <div class="bucket-track" data-testid="forecast-bucket-track">
-        <button
-          v-for="bucket in tenDayBuckets"
-          :key="bucket.id"
-          type="button"
-          class="bucket-chip"
-          :class="{ 'is-active': bucket.id === activeBucketId }"
-          @click="handleBucketSelect(bucket.id)"
-        >
-          {{ bucket.label }}
-        </button>
-      </div>
-
-      <section class="bucket-chart-card">
-        <div class="bucket-chart-grid" aria-hidden="true" />
-        <div
-          ref="chartRef"
-          class="bucket-chart"
-          data-testid="forecast-bucket-chart"
-        />
-      </section>
-    </section>
-
-    <section
       v-if="visibleForecastDays.length"
       class="forecast-list"
-      :data-testid="rangeMode === '90d' ? 'forecast-day-list-90d' : 'forecast-day-list'"
+      data-testid="forecast-day-list"
     >
       <article
         v-for="item in visibleForecastDays"
@@ -569,39 +276,8 @@ onBeforeUnmount(() => {
     calc(100% - 16px) calc(50% - 2px);
 }
 
-.seasonal-shell {
-  display: grid;
-  gap: 16px;
-}
-
-.bucket-track {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-}
-
 .bucket-track::-webkit-scrollbar {
   display: none;
-}
-
-.bucket-chip {
-  flex: 0 0 auto;
-  min-width: 96px;
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(117, 241, 255, 0.24);
-  background:
-    linear-gradient(180deg, rgba(117, 241, 255, 0.08), transparent 70%),
-    rgba(4, 18, 42, 0.74);
-  color: rgba(217, 245, 255, 0.74);
-  transition:
-    border-color var(--cyber-ease),
-    color var(--cyber-ease),
-    transform var(--cyber-ease),
-    box-shadow var(--cyber-ease),
-    background var(--cyber-ease);
 }
 
 .bucket-chip:hover {
@@ -622,34 +298,7 @@ onBeforeUnmount(() => {
     0 0 18px rgba(117, 241, 255, 0.16);
 }
 
-.bucket-chart-card {
-  position: relative;
-  min-height: 300px;
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid rgba(117, 241, 255, 0.18);
-  background:
-    linear-gradient(160deg, rgba(5, 18, 42, 0.94), rgba(3, 10, 24, 0.92));
-}
-
 .bucket-chart-grid,
-.bucket-chart {
-  position: absolute;
-  inset: 0;
-}
-
-.bucket-chart-grid {
-  background-image:
-    linear-gradient(rgba(117, 241, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(117, 241, 255, 0.04) 1px, transparent 1px);
-  background-size: 26px 26px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.86), transparent 100%);
-}
-
-.bucket-chart {
-  min-height: 300px;
-}
-
 .forecast-list {
   display: grid;
   gap: 10px;
