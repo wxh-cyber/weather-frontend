@@ -72,7 +72,6 @@ describe('DailyWeatherView', () => {
       routes: [
         { path: '/weather/:cityName', name: 'city-detail', component: { template: '<div />' } },
         { path: '/weather/:cityName/temperature-trend', name: 'city-temperature-trend', component: { template: '<div />' } },
-        { path: '/weather/:cityName/map', name: 'city-weather-map', component: { template: '<div />' } },
         { path: '/weather/:cityName/daily-weather', name: 'city-daily-weather', component: DailyWeatherView },
       ],
     })
@@ -124,7 +123,7 @@ describe('DailyWeatherView', () => {
     expect(wrapper.find('.weather-detail-header-stub').exists()).toBe(true)
     expect(wrapper.find('.shared-header-signature').text()).toBe('shared-weather-detail-header')
     expect(wrapper.find('[data-testid="weather-detail-header-nav"]').exists()).toBe(true)
-    expect(wrapper.findAll('.menu-button')).toHaveLength(4)
+    expect(wrapper.findAll('.menu-button')).toHaveLength(3)
     expect(wrapper.find('.shared-active-nav').text()).toBe('daily-weather')
     expect(wrapper.find('.daily-weather-panel-stub').attributes('data-city-name')).toBe('武汉市')
   })

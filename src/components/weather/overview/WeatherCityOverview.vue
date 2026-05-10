@@ -117,6 +117,7 @@ watch(
         :current-weather="currentWeather"
       />
       <WeatherMapPanel
+        v-if="false"
         :city-name="displaySelectedCityName"
         :weather-text="currentWeather?.weatherText ?? props.weatherText"
         :province="selectedCityMeta?.province"
@@ -146,14 +147,8 @@ watch(
   margin-top: 4px;
   display: grid;
   gap: 14px;
-  grid-template-columns: minmax(0, 1.64fr) minmax(320px, 0.96fr);
+  grid-template-columns: 1fr;
   align-items: stretch;
   min-width: 0;
-}
-
-@media (max-width: 940px) {
-  .overview-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

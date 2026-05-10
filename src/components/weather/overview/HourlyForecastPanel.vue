@@ -149,9 +149,6 @@ const navigateToTrend = () => {
           >
             温度轨迹
           </button>
-          <button type="button" class="chip chip--ghost" aria-disabled="true">
-            风场扫描
-          </button>
         </div>
       </div>
     </header>
@@ -282,7 +279,7 @@ h2 {
 
 .chip-dock {
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 6px;
   border-radius: 18px;

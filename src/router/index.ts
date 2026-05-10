@@ -9,7 +9,6 @@ import LoginList from '../views/auth/LoginList.vue'
 import CityDetail from '../views/weather/detail/CityDetail.vue'
 import CityOverviewView from '../views/weather/detail/CityOverviewView.vue'
 import TemperatureTrendView from '../views/weather/detail/TemperatureTrendView.vue'
-import CityWeatherMapView from '../views/weather/map/CityWeatherMapView.vue'
 import DailyWeatherView from '../views/weather/detail/DailyWeatherView.vue'
 import { getStoredAuthUserId } from '@/store/auth'
 import { buildCityListStorageKey, clearLegacyCityListStorage } from '@/store/city'
@@ -148,11 +147,6 @@ const router = createRouter({
           path: 'temperature-trend',
           name: 'city-temperature-trend',
           component: TemperatureTrendView,
-        },
-        {
-          path: 'map',
-          name: 'city-weather-map',
-          component: CityWeatherMapView,
         },
         {
           path: 'daily-weather',

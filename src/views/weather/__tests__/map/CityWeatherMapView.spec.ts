@@ -94,7 +94,7 @@ describe('CityWeatherMapView', () => {
     expect(router.currentRoute.value.name).toBe('city-weather-map')
     expect(wrapper.find('.weather-detail-header-stub').exists()).toBe(true)
     expect(wrapper.find('[data-testid="weather-detail-header-nav"]').exists()).toBe(true)
-    expect(wrapper.find('.shared-active-nav').text()).toBe('weather-map')
+    expect(wrapper.find('.shared-active-nav').text()).toBe('overview')
     expect(wrapper.find('.weather-map-explorer-stub').exists()).toBe(true)
     expect(wrapper.find('.weather-map-explorer-stub').attributes('data-city-name')).toBe('武汉市')
   })
@@ -120,7 +120,7 @@ describe('CityWeatherMapView', () => {
     const { wrapper, router } = await mountMapView()
 
     const buttons = wrapper.findAll('.menu-button')
-    await buttons[3]!.trigger('click')
+    await buttons[2]!.trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('city-daily-weather')

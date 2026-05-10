@@ -7,7 +7,6 @@ import { isEquivalentCityName } from '@/utils/weather/cityNameDisplay'
 type WeatherDetailNavKey =
   | 'overview'
   | 'temperature-trend'
-  | 'weather-map'
   | 'daily-weather'
 
 type NavRouteMap = Record<WeatherDetailNavKey, string>
@@ -15,7 +14,6 @@ type NavRouteMap = Record<WeatherDetailNavKey, string>
 export const weatherDetailNavItems = [
   { key: 'overview', label: '城市概览' },
   { key: 'temperature-trend', label: '温度趋势' },
-  { key: 'weather-map', label: '天气地图' },
   { key: 'daily-weather', label: '单日天气' },
 ] as const
 

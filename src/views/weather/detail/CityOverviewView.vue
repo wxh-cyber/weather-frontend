@@ -17,7 +17,6 @@ const {
   navRouteMap: {
     overview: 'city-detail',
     'temperature-trend': 'city-temperature-trend',
-    'weather-map': 'city-weather-map',
     'daily-weather': 'city-daily-weather',
   },
   weatherSearchSubmit,

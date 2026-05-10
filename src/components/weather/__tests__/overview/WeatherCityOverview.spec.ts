@@ -155,10 +155,7 @@ describe('WeatherCityOverview', () => {
               </div>
             `,
           },
-          WeatherMapPanel: {
-            props: ['weatherText'],
-            template: '<div class="map-weather-text">{{ weatherText }}</div>',
-          },
+          WeatherMapPanel: true,
         },
       },
     })
@@ -172,7 +169,6 @@ describe('WeatherCityOverview', () => {
     expect(wrapper.find('.current-wind').text()).toBe('东北 16.2 km/h')
     expect(wrapper.find('.current-precipitation').text()).toBe('35%')
     expect(wrapper.find('.current-cloud').text()).toBe('62%')
-    expect(wrapper.find('.map-weather-text').text()).toBe('小雨')
   })
 
   it('falls back to a matching city entry with city id when the selected row is a legacy cache item', async () => {
@@ -210,10 +206,7 @@ describe('WeatherCityOverview', () => {
             props: ['currentWeather'],
             template: '<div class="current-air-quality">{{ currentWeather?.airQuality }}</div>',
           },
-          WeatherMapPanel: {
-            props: ['province'],
-            template: '<div class="map-province">{{ province }}</div>',
-          },
+          WeatherMapPanel: true,
         },
       },
     })
@@ -222,7 +215,6 @@ describe('WeatherCityOverview', () => {
 
     expect(getCurrentWeather).toHaveBeenCalledWith('city-1')
     expect(wrapper.find('.current-air-quality').text()).toBe('AQI 42')
-    expect(wrapper.find('.map-province').text()).toBe('湖北省')
   })
 
   it('renders bundled city weather before backend refresh completes', async () => {
@@ -262,17 +254,13 @@ describe('WeatherCityOverview', () => {
             props: ['currentWeather'],
             template: '<div class="current-air-quality">{{ currentWeather?.airQuality }}</div>',
           },
-          WeatherMapPanel: {
-            props: ['weatherText'],
-            template: '<div class="map-weather-text">{{ weatherText }}</div>',
-          },
+          WeatherMapPanel: true,
         },
       },
     })
 
     expect(wrapper.find('.current-air-quality').text()).toBe('AQI 36')
     expect(wrapper.find('.hourly-count').text()).toBe('1')
-    expect(wrapper.find('.map-weather-text').text()).toBe('阴')
   })
 
   it('keeps bundled city weather when backend refresh fails', async () => {
@@ -378,10 +366,7 @@ describe('WeatherCityOverview', () => {
             props: ['currentWeather'],
             template: '<div class="current-air-quality">{{ currentWeather?.airQuality }}</div>',
           },
-          WeatherMapPanel: {
-            props: ['weatherText'],
-            template: '<div class="map-weather-text">{{ weatherText }}</div>',
-          },
+          WeatherMapPanel: true,
         },
       },
     })
@@ -390,7 +375,6 @@ describe('WeatherCityOverview', () => {
 
     expect(wrapper.find('.current-air-quality').text()).toBe('AQI 44')
     expect(wrapper.find('.hourly-count').text()).toBe('1')
-    expect(wrapper.find('.map-weather-text').text()).toBe('小雨')
   })
 
   it.each([

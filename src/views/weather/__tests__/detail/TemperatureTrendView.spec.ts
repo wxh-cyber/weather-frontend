@@ -163,7 +163,6 @@ describe('TemperatureTrendView', () => {
       routes: [
         { path: '/weather/:cityName', name: 'city-detail', component: { template: '<div />' } },
         { path: '/weather/:cityName/temperature-trend', name: 'city-temperature-trend', component: TemperatureTrendView },
-        { path: '/weather/:cityName/map', name: 'city-weather-map', component: { template: '<div />' } },
         { path: '/weather/:cityName/daily-weather', name: 'city-daily-weather', component: { template: '<div />' } },
       ],
     })
@@ -269,7 +268,7 @@ describe('TemperatureTrendView', () => {
     await flushPromises()
     await navButtons[2]!.trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.name).toBe('city-weather-map')
+    expect(router.currentRoute.value.name).toBe('city-daily-weather')
 
     await router.push('/weather/武汉市/temperature-trend')
     await flushPromises()
